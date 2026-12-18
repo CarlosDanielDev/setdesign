@@ -1,0 +1,6 @@
+{
+  "sections": [
+    {"name": "hero", "block": {"source": "beui.dev", "version": "1.4.2", "file": "components/motion/animated-toast-stack.tsx", "install": "npx shadcn@latest add @beui/animated-toast-stack@1.4.2"}},
+    {"name": "pricing", "block": {"source": "shadcn/ui", "version": "2.3.0", "file": "components/ui/card.tsx", "install": "npx shadcn@2.3.0 add card"}}
+  ]
+}
