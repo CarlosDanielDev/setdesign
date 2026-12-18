@@ -1,6 +1,6 @@
 # ADR 0001: how setdesign plugs into setwave
 
-- Status: Proposed (becomes Accepted when the owner approves; see "Decision")
+- Status: Accepted (owner approved option A, 18/12/2026)
 - Date: 2026-12-18
 - Parent: #1. Closes #3.
 
