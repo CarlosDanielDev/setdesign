@@ -1,0 +1,16 @@
+{
+  "name": "setdesign",
+  "owner": {
+    "name": "Carlos Daniel",
+    "url": "https://github.com/CarlosDanielDev"
+  },
+  "plugins": [
+    {
+      "name": "setdesign",
+      "source": "./",
+      "description": "Design gates for interface work, run inside the setwave loop.",
+      "version": "0.1.0"
+    }
+  ],
+  "description": "setdesign: design gates for interface work, engine under setwave."
+}
