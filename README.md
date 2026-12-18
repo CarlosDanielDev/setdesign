@@ -48,12 +48,12 @@ The hook is small on purpose. setwave carries no design logic: a repo opts in wi
 python3 scripts/design_gate.py --issue N --labels a,b --diff FILE --target DIR --plugin DIR
 ```
 
-It prints one line of JSON (schema 1) and exits 0 for `pass` or `skipped`, 1 for anything else, so setwave reads exit 1 as red. Without the label the gate does not run (at most a warning when the diff touches UI files); without the `design_gate` field nothing changes. The full contract, with every status and the worked example, is [`docs/GATE-CONTRACT.md`](docs/GATE-CONTRACT.md).
+It runs the three checks (`dna`, `blocks`, `slop`) plus the repo's `polish` check, and prints one line of JSON (schema 1) and exits 0 for `pass` or `skipped`, 1 for anything else, so setwave reads exit 1 as red. Without the label the gate does not run (at most a warning when the diff touches UI files); without the `design_gate` field nothing changes. The full contract, with every status and the worked example, is [`docs/GATE-CONTRACT.md`](docs/GATE-CONTRACT.md).
 
 ## Limits of v1
 
 - **Web only.** The gate reads `.jsx`, `.tsx`, `.css`, `.html`, `.vue` and `.svelte`. If the `interface` label is set and it finds none of them (a Swift-only project, for example), it fails closed with status `unsupported_stack` and exit 1, never an empty green, and points to the manual mode for work outside the web.
-- **Phase 4 is not in the contract yet.** `design_gate.py` runs phases 1 to 3; the browser phase runs as the repo's own gate command (see [`skills/browser-polish`](skills/browser-polish/SKILL.md): `BASE_URL`, `STATE_URL`, `SHOTS_DIR`).
+- **Phase 4 is the `polish` check, declared by the repo.** The gate cannot know how to build and serve your app, so the repo adds `design/polish.json` with `{"command": "..."}` (run in the target with `SETDESIGN_DIR` set to the plugin; it calls the Playwright gates of [`skills/browser-polish`](skills/browser-polish/SKILL.md)) or `{"skip": "<reason>"}`. A web `interface` issue whose phases 1 to 3 pass but that declares neither gets status `polish_not_run` and exit 1: never a silent green.
 - The app under work must be able to show each state on demand (`?state=<name>` by default).
 - Hooks (`hooks/`) and templates (`templates/`) are placeholders; nothing runs from them yet.
 
