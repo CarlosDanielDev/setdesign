@@ -7,6 +7,7 @@ const polish = require('../../scripts/browser/polish.js');
 const dir = process.env.SHOTS_DIR || path.join('design', 'shots');
 
 test.describe('states-shot', () => {
+  test.describe.configure({ mode: 'serial' });
   for (const state of polish.states.states) {
     test(`shot of state: ${state}`, async ({ page }) => {
       await page.setViewportSize(polish.viewportFor(state));

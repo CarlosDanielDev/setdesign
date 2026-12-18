@@ -14,4 +14,4 @@ const views = {
 };
 root.innerHTML = (views[q] || views.populated)();
 
-setTimeout(() => { const i = document.createElement('img'); i.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; i.style.cssText = 'display:block;width:320px;height:240px;background:#e5e7eb'; document.querySelector('h1').before(i); }, 400);
+setTimeout(() => { const i = document.createElement('img'); i.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; i.style.cssText = 'display:block;width:320px;height:400px;background:#e5e7eb'; document.querySelector('h1').before(i); }, 400);

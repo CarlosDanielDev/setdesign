@@ -10,3 +10,4 @@ button,a.btn{display:inline-block;height:12px;padding:0 4px;font-size:10px;trans
 .skeleton{height:24px;margin:8px 0;background:#e5e7eb;animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.5}}
 .alert{border:1px solid #b91c1c;padding:12px;color:#7f1d1d}
+th:nth-child(2){width:60px}
