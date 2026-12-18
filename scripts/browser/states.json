@@ -1,0 +1,5 @@
+{
+  "states": ["populated", "empty", "loading", "error", "worst-case-text", "worst-case-number", "mobile"],
+  "mobile_viewport": {"width": 375, "height": 667},
+  "desktop_viewport": {"width": 1280, "height": 800}
+}
