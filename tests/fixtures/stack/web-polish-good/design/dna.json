@@ -1,0 +1,49 @@
+{
+  "reference": "tests/fixtures/dna/reference.css",
+  "font": {
+    "families": [
+      "Inter"
+    ]
+  },
+  "type_scale": [
+    13,
+    16,
+    28,
+    40
+  ],
+  "spacing": [
+    8,
+    16,
+    24
+  ],
+  "radius": [
+    8,
+    12
+  ],
+  "contrast": {
+    "pairs": [
+      {
+        "fg": "#111111",
+        "bg": "#ffffff",
+        "ratio": 18.88
+      },
+      {
+        "fg": "#222222",
+        "bg": "#f5f5f5",
+        "ratio": 14.59
+      },
+      {
+        "fg": "#ffffff",
+        "bg": "#1d4ed8",
+        "ratio": 6.7
+      }
+    ],
+    "min_ratio": 6.7
+  },
+  "transition_ms": [
+    150,
+    200,
+    300
+  ],
+  "approved_by": "Fixture Owner"
+}

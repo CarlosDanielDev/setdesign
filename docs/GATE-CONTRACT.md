@@ -33,21 +33,21 @@ One line of JSON on stdout, schema 1:
 | Field | Value |
 |---|---|
 | `schema` | `1` |
-| `status` | `pass`, `fail`, `skipped`, `plugin_missing`, `unsupported_stack` or `error` |
+| `status` | `pass`, `fail`, `skipped`, `plugin_missing`, `unsupported_stack`, `polish_not_run` or `error` |
 | `issue` | The issue number received. |
 | `triggered` | `true` when the label started the run. |
 | `trigger` | `label` or `none`. |
-| `checks` | List of `{name, script, exit, evidence}`. Names: `dna`, `blocks`, `slop`. `evidence` is the last 4000 characters of the check output, with `file:line` for slop findings. Empty when not triggered. |
+| `checks` | List of `{name, script, exit, evidence}`. Names: `dna`, `blocks`, `slop`, `polish`. `evidence` is the last 4000 characters of the check output, with `file:line` for slop findings. Empty when not triggered. |
 | `ui_files` | UI files found in the diff. |
 | `warnings` | Strings. Never block. |
-| `error` | Only for `plugin_missing`, `unsupported_stack` and `error`: the reason. |
+| `error` | Only for `plugin_missing`, `unsupported_stack`, `polish_not_run` and `error`: the reason. |
 
 ## Exit codes
 
 | Code | When |
 |---|---|
 | 0 | `pass` (every check exit 0) or `skipped` (not triggered). |
-| 1 | `fail` (a check failed), `plugin_missing`, `unsupported_stack`, or `error` (bad arguments). |
+| 1 | `fail` (a check failed), `plugin_missing`, `unsupported_stack`, `polish_not_run`, or `error` (bad arguments, or an unreadable `design/polish.json`). |
 
 No other code is used, so setwave treats 0 as green and anything else as red.
 
@@ -67,6 +67,24 @@ and says that v1 covers only web. The readable extensions are `.jsx`, `.tsx`, `.
 `.svelte`. The way out is the manual mode (Shared/Regras/Design-Primeiro.md, section "Fora da web"). Without
 the label nothing changes: `skipped`. setwave reads exit 1 as red, so its hook needs no change.
 
+## Polish
+
+Phase 4 (the browser) is part of the gate, so a green gate proves the polish too. The gate cannot guess how to
+build and serve the app, so the repo declares it in `design/polish.json` under `--target`:
+
+```
+{"command": "bash scripts/design-browser-gate.sh"}
+```
+
+The command runs in `--target` with `SETDESIGN_DIR` set to the plugin, so it can call the setdesign Playwright
+gates (`states-shot`, `worst-case`, the polish loop; see `skills/browser-polish`). Exit 0 is the `polish` check
+passing; anything else makes the whole gate `fail`, with the last 4000 characters of output as evidence.
+`{"skip": "<reason>"}` is the explicit way out: the check passes with evidence `skipped: <reason>` and a warning.
+
+When the label is set, the stack is web and phases 1 to 3 pass but there is no `design/polish.json`, the status is
+`polish_not_run` and the exit code 1: the phases that ran are listed in `checks`, and `error` says what to add.
+Never a silent pass. A `design/polish.json` that is not valid, or has neither key, is status `error`.
+
 ## Checks
 
 When triggered, the gate runs these setdesign scripts against `--target`:
@@ -74,6 +92,7 @@ When triggered, the gate runs these setdesign scripts against `--target`:
 - `dna`: `scripts/dna_check.py`, the visual DNA is measured and approved.
 - `blocks`: `scripts/block_origin.py`, every section has a real component origin.
 - `slop`: `scripts/slop_check.py`, the ban list in `rules/banlist.md`.
+- `polish`: the command of `design/polish.json`, the browser phase (section Polish).
 
 Only sources marked "usar" in `docs/SOURCES.md` feed these checks.
 

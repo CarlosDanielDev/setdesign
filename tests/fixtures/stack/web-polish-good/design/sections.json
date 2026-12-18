@@ -1,0 +1,13 @@
+{
+  "sections": [
+    {
+      "name": "card",
+      "block": {
+        "source": "shadcn/ui",
+        "version": "2.3.0",
+        "file": "Clean.tsx",
+        "install": "npx shadcn@2.3.0 add card"
+      }
+    }
+  ]
+}

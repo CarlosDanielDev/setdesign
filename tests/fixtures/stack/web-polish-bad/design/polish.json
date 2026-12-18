@@ -1,0 +1,1 @@
+{"command": "cd \"$SETDESIGN_DIR\" && TARGET_PATH=/bad/index.html npx playwright test tests/worst-case tests/browser-polish"}

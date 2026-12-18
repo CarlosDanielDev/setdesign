@@ -1,6 +1,7 @@
 """Contract tests for scripts/design_gate.py (docs/GATE-CONTRACT.md)."""
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,8 @@ GATE = ROOT / "scripts" / "design_gate.py"
 CONTRACT = ROOT / "docs" / "GATE-CONTRACT.md"
 SLOP_BAD = ROOT / "tests" / "fixtures" / "slop" / "bad"
 WEB_CLEAN = ROOT / "tests" / "fixtures" / "stack" / "web-ok"
+POLISH_GOOD = ROOT / "tests" / "fixtures" / "stack" / "web-polish-good"
+POLISH_BAD = ROOT / "tests" / "fixtures" / "stack" / "web-polish-bad"
 SWIFT = ROOT / "tests" / "fixtures" / "stack" / "swift"
 
 
@@ -132,6 +135,57 @@ class UnsupportedStackTest(unittest.TestCase):
         self.assertIn("Swift", out["error"])
 
 
+class PolishPhaseTest(unittest.TestCase):
+    """#26: phase 4 is part of the gate. A web `interface` issue is never green on phases 1 to 3 alone."""
+
+    def check(self, out, name):
+        return next((c for c in out["checks"] if c["name"] == name), None)
+
+    def test_a_page_that_breaks_in_the_browser_fails_the_gate(self):
+        code, out, _ = run("--issue", 26, "--labels", "interface", "--target", POLISH_BAD)
+        self.assertEqual((code, out["status"]), (1, "fail"), out)
+        polish = self.check(out, "polish")
+        self.assertIsNotNone(polish)
+        self.assertNotEqual(polish["exit"], 0)
+        for name in ("dna", "blocks", "slop"):
+            self.assertEqual(self.check(out, name)["exit"], 0, "phases 1 to 3 are clean: only the browser fails")
+
+    def test_a_good_page_passes_with_a_polish_check(self):
+        code, out, _ = run("--issue", 26, "--labels", "interface", "--target", POLISH_GOOD)
+        self.assertEqual((code, out["status"]), (0, "pass"), out)
+        self.assertEqual(self.check(out, "polish")["exit"], 0)
+
+    def test_no_polish_declared_is_a_status_of_its_own_and_red(self):
+        with tempfile.TemporaryDirectory() as t:
+            shutil.copytree(WEB_CLEAN, Path(t) / "app")
+            (Path(t) / "app" / "design" / "polish.json").unlink()
+            code, out, _ = run("--issue", 26, "--labels", "interface", "--target", Path(t) / "app")
+        self.assertEqual((code, out["status"]), (1, "polish_not_run"), out)
+        self.assertIn("design/polish.json", out["error"])
+        self.assertEqual([c["name"] for c in out["checks"]], ["dna", "blocks", "slop"], "phases 1 to 3 still ran and are reported")
+
+    def test_an_explicit_skip_passes_and_says_so(self):
+        code, out, _ = run("--issue", 26, "--labels", "interface", "--target", WEB_CLEAN)
+        self.assertEqual((code, out["status"]), (0, "pass"), out)
+        self.assertIn("skipped", self.check(out, "polish")["evidence"])
+        self.assertTrue(any("polish" in w for w in out["warnings"]))
+
+    def test_a_failing_earlier_phase_stays_fail_not_polish_not_run(self):
+        code, out, _ = run("--issue", 26, "--labels", "interface", "--target", SLOP_BAD)
+        self.assertEqual((code, out["status"]), (1, "fail"), out)
+
+    def test_an_unreadable_polish_file_is_an_error(self):
+        with tempfile.TemporaryDirectory() as t:
+            shutil.copytree(WEB_CLEAN, Path(t) / "app")
+            (Path(t) / "app" / "design" / "polish.json").write_text("{not json")
+            code, out, _ = run("--issue", 26, "--labels", "interface", "--target", Path(t) / "app")
+        self.assertEqual((code, out["status"]), (1, "error"), out)
+
+    def test_without_the_label_nothing_runs(self):
+        code, out, _ = run("--issue", 26, "--labels", "story", "--target", POLISH_BAD)
+        self.assertEqual((code, out["status"], out["checks"]), (0, "skipped", []))
+
+
 class ContractDocTest(unittest.TestCase):
     def setUp(self):
         self.doc = CONTRACT.read_text(encoding="utf-8")
@@ -160,8 +214,12 @@ class ContractDocTest(unittest.TestCase):
         self.assertIn("## Unsupported stack", self.doc)
 
     def test_doc_names_every_status(self):
-        for s in ("pass", "fail", "skipped", "plugin_missing", "unsupported_stack", "error"):
+        for s in ("pass", "fail", "skipped", "plugin_missing", "unsupported_stack", "polish_not_run", "error"):
             self.assertRegex(self.doc, rf"`{s}`")
+
+    def test_doc_describes_the_polish_phase(self):
+        for text in ("## Polish", "design/polish.json", "SETDESIGN_DIR", "`polish`"):
+            self.assertIn(text, self.doc)
 
     def test_doc_says_no_new_public_command(self):
         self.assertIn("no new public command", self.doc.lower())
