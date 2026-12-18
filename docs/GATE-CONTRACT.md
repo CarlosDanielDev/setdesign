@@ -33,21 +33,21 @@ One line of JSON on stdout, schema 1:
 | Field | Value |
 |---|---|
 | `schema` | `1` |
-| `status` | `pass`, `fail`, `skipped`, `plugin_missing` or `error` |
+| `status` | `pass`, `fail`, `skipped`, `plugin_missing`, `unsupported_stack` or `error` |
 | `issue` | The issue number received. |
 | `triggered` | `true` when the label started the run. |
 | `trigger` | `label` or `none`. |
 | `checks` | List of `{name, script, exit, evidence}`. Names: `dna`, `blocks`, `slop`. `evidence` is the last 4000 characters of the check output, with `file:line` for slop findings. Empty when not triggered. |
 | `ui_files` | UI files found in the diff. |
 | `warnings` | Strings. Never block. |
-| `error` | Only for `plugin_missing` and `error`: the reason. |
+| `error` | Only for `plugin_missing`, `unsupported_stack` and `error`: the reason. |
 
 ## Exit codes
 
 | Code | When |
 |---|---|
 | 0 | `pass` (every check exit 0) or `skipped` (not triggered). |
-| 1 | `fail` (a check failed), `plugin_missing`, or `error` (bad arguments). |
+| 1 | `fail` (a check failed), `plugin_missing`, `unsupported_stack`, or `error` (bad arguments). |
 
 No other code is used, so setwave treats 0 as green and anything else as red.
 
@@ -57,6 +57,15 @@ If the label is set and `.claude-plugin/plugin.json` is not under `--plugin`, th
 status `plugin_missing`: the issue stops at the gate with a clear message, never silently skips design.
 If setwave cannot even start the script (setdesign not installed at all), the shell returns 127 or 2 and
 no JSON: setwave must read that as red too. An issue without the label ignores a missing plugin.
+
+## Unsupported stack
+
+An empty green is not a pass. If the label is set and the gate finds no file it can read under `--target`
+(directories `node_modules`, `dist`, `build`, `tests`, `docs`, `rules` and `design` do not count), it exits 1
+with status `unsupported_stack`, no checks run, and `error` names the stack it detected (for example Swift)
+and says that v1 covers only web. The readable extensions are `.jsx`, `.tsx`, `.css`, `.html`, `.vue` and
+`.svelte`. The way out is the manual mode (Shared/Regras/Design-Primeiro.md, section "Fora da web"). Without
+the label nothing changes: `skipped`. setwave reads exit 1 as red, so its hook needs no change.
 
 ## Checks
 

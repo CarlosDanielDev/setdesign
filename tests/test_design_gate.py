@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GATE = ROOT / "scripts" / "design_gate.py"
 CONTRACT = ROOT / "docs" / "GATE-CONTRACT.md"
 SLOP_BAD = ROOT / "tests" / "fixtures" / "slop" / "bad"
+WEB_CLEAN = ROOT / "tests" / "fixtures" / "stack" / "web-ok"
+SWIFT = ROOT / "tests" / "fixtures" / "stack" / "swift"
 
 
 def run(*args):
@@ -32,8 +34,7 @@ class TriggerTest(unittest.TestCase):
         self.assertEqual(out["checks"], [])
 
     def test_label_interface_runs_the_gate(self):
-        with tempfile.TemporaryDirectory() as t:
-            code, out, _ = run("--issue", 5, "--labels", "story,interface", "--target", t)
+        code, out, _ = run("--issue", 5, "--labels", "story,interface", "--target", WEB_CLEAN)
         self.assertEqual(code, 0, out)
         self.assertTrue(out["triggered"])
         self.assertEqual(out["trigger"], "label")
@@ -93,6 +94,44 @@ class ResultTest(unittest.TestCase):
         self.assertEqual(json.loads(p.stdout)["schema"], 1)
 
 
+class UnsupportedStackTest(unittest.TestCase):
+    """#24: an `interface` issue with nothing the gate can read is red, never an empty green."""
+
+    def test_swift_only_project_fails_closed(self):
+        code, out, _ = run("--issue", 24, "--labels", "interface", "--target", SWIFT)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(out["status"], "unsupported_stack")
+        self.assertTrue(out["triggered"])
+        self.assertIn("Swift", out["error"])
+        self.assertIn("web", out["error"])
+        self.assertIn("Fora da web", out["error"], "the message points to the manual mode")
+
+    def test_empty_project_fails_closed(self):
+        with tempfile.TemporaryDirectory() as t:
+            code, out, _ = run("--issue", 24, "--labels", "interface", "--target", t)
+        self.assertEqual((code, out["status"]), (1, "unsupported_stack"))
+
+    def test_without_the_label_a_swift_project_is_unchanged(self):
+        code, out, _ = run("--issue", 24, "--labels", "story", "--target", SWIFT)
+        self.assertEqual((code, out["status"], out["warnings"]), (0, "skipped", []))
+
+    def test_a_real_web_project_still_passes_and_fails_as_before(self):
+        code, out, _ = run("--issue", 24, "--labels", "interface", "--target", WEB_CLEAN)
+        self.assertEqual((code, out["status"]), (0, "pass"), out)
+        code, out, _ = run("--issue", 24, "--labels", "interface", "--target", SLOP_BAD)
+        self.assertEqual((code, out["status"]), (1, "fail"), out)
+
+    def test_dependency_and_build_dirs_do_not_count_as_a_web_project(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t) / "node_modules" / "x"
+            d.mkdir(parents=True)
+            (d / "a.css").write_text("a{}")
+            (Path(t) / "App.swift").write_text("x")
+            code, out, _ = run("--issue", 24, "--labels", "interface", "--target", t)
+        self.assertEqual((code, out["status"]), (1, "unsupported_stack"))
+        self.assertIn("Swift", out["error"])
+
+
 class ContractDocTest(unittest.TestCase):
     def setUp(self):
         self.doc = CONTRACT.read_text(encoding="utf-8")
@@ -110,8 +149,18 @@ class ContractDocTest(unittest.TestCase):
         for ext in design_gate.UI_EXTENSIONS:
             self.assertIn(f"`{ext}`", self.doc)
 
+    def test_doc_lists_the_readable_extensions_and_the_fail_closed_rule(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        try:
+            import design_gate
+        finally:
+            sys.path.pop(0)
+        for ext in design_gate.READABLE_EXTENSIONS:
+            self.assertIn(f"`{ext}`", self.doc)
+        self.assertIn("## Unsupported stack", self.doc)
+
     def test_doc_names_every_status(self):
-        for s in ("pass", "fail", "skipped", "plugin_missing", "error"):
+        for s in ("pass", "fail", "skipped", "plugin_missing", "unsupported_stack", "error"):
             self.assertRegex(self.doc, rf"`{s}`")
 
     def test_doc_says_no_new_public_command(self):
