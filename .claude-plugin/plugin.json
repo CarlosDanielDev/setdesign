@@ -1,0 +1,19 @@
+{
+  "name": "setdesign",
+  "description": "Design gates for interface work, run inside the setwave loop: take the visual direction before code, build from real components, cut generic AI looks, and stress the result in a real browser.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Carlos Daniel",
+    "url": "https://github.com/CarlosDanielDev"
+  },
+  "homepage": "https://github.com/CarlosDanielDev/setdesign",
+  "repository": "https://github.com/CarlosDanielDev/setdesign",
+  "license": "MIT",
+  "keywords": [
+    "design",
+    "ui",
+    "gates",
+    "setwave",
+    "agents"
+  ]
+}
