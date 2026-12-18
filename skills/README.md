@@ -1,1 +1,1 @@
-Design skills for each phase of setdesign; none yet (they land with issues #7 to #10).
+Design skills for each phase of setdesign; dna-visual (phase 1) is the first.
