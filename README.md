@@ -4,7 +4,7 @@
 
 setdesign is the design counterpart of [setwave](https://github.com/CarlosDanielDev/setwave). setwave drives a GitHub epic to merged pull requests behind gates. setdesign adds the gates that an interface must pass before, during and after the code: real visual reference, real component code, a ban list against generic AI visuals, and a review in a real browser.
 
-**Status:** planning. Nothing is built yet. The brief that the plan must satisfy is in [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status:** v0.1.0, MIT. The four phases, the gate entry point and the setwave hook exist and are tested; the first real redesign (the pilot, [#12](https://github.com/CarlosDanielDev/setdesign/issues/12)) is in progress and not yet merged or released. The brief is in [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## The idea in one screen
 
@@ -25,6 +25,48 @@ issue with interface work
                gate: a screenshot of every relevant state, defects fixed
 ```
 
+## What exists today
+
+Each phase is a skill (the instructions) plus a gate (a script that can fail). Stdlib Python for phases 1 to 3; phase 4 runs in a real Chromium through Playwright.
+
+| Phase | Skill | Gate |
+|---|---|---|
+| 1 DNA | [`dna-visual`](skills/dna-visual/SKILL.md) | `scripts/dna_check.py`: `design/dna.json` has the six measures and `approved_by` is filled by the owner (`scripts/dna.py measure`, `write`, `approve`) |
+| 2 Blocks | [`blocks-fit`](skills/blocks-fit/SKILL.md) | `scripts/block_origin.py`: every section in `design/sections.json` names a block, its source, a pinned version and a file (`scripts/blocks.py add`) |
+| 3 Anti-slop | [`slop-guard`](skills/slop-guard/SKILL.md) | `scripts/slop_check.py` against [`rules/banlist.md`](rules/banlist.md): prints `file:line: id: message`; `scripts/check_banlist.py` checks the list itself |
+| 4 Browser | [`browser-polish`](skills/browser-polish/SKILL.md) | Playwright: `states-shot` (a screenshot of every state), `worst-case` (long text, huge numbers) and the polish loop (layout shift, mobile, motion, edges); `scripts/check_shots.py <PR>` checks the PR shows every state |
+
+Third-party sources are audited in [`docs/SOURCES.md`](docs/SOURCES.md): each is `use`, `reference-only` or `exclude`, with its license and proof. Only `use` sources feed the phases, and third-party code is referenced by name and version, never copied here. The setwave decision is in [`docs/adr/0001-encaixe-setwave.md`](docs/adr/0001-encaixe-setwave.md).
+
 ## How it fits setwave
+
+The owner keeps saying "use setwave". When an issue touches an interface, the setdesign gates run inside the same wave, with no extra command to remember. An issue with no interface work is not affected.
+
+The hook is small on purpose. setwave carries no design logic: a repo opts in with a `design_gate` field in its `.wave.json` (the folder setdesign is installed in), and `wave verify` then calls this plugin's entry point for every issue that has the `interface` label:
+
+```
+python3 scripts/design_gate.py --issue N --labels a,b --diff FILE --target DIR --plugin DIR
+```
+
+It prints one line of JSON (schema 1) and exits 0 for `pass` or `skipped`, 1 for anything else, so setwave reads exit 1 as red. Without the label the gate does not run (at most a warning when the diff touches UI files); without the `design_gate` field nothing changes. The full contract, with every status and the worked example, is [`docs/GATE-CONTRACT.md`](docs/GATE-CONTRACT.md).
+
+## Limits of v1
+
+- **Web only.** The gate reads `.jsx`, `.tsx`, `.css`, `.html`, `.vue` and `.svelte`. If the `interface` label is set and it finds none of them (a Swift-only project, for example), it fails closed with status `unsupported_stack` and exit 1, never an empty green, and points to the manual mode for work outside the web.
+- **Phase 4 is not in the contract yet.** `design_gate.py` runs phases 1 to 3; the browser phase runs as the repo's own gate command (see [`skills/browser-polish`](skills/browser-polish/SKILL.md): `BASE_URL`, `STATE_URL`, `SHOTS_DIR`).
+- The app under work must be able to show each state on demand (`?state=<name>` by default).
+- Hooks (`hooks/`) and templates (`templates/`) are placeholders; nothing runs from them yet.
+
+## Run the checks
+
+```
+python3 -m unittest discover -s tests -v
+python3 scripts/check_sources.py
+python3 scripts/validate_skills.py
+python3 scripts/dna_check.py && python3 scripts/block_origin.py && python3 scripts/check_banlist.py && python3 scripts/slop_check.py
+npx playwright test
+```
+
+These are the gate of this repo ([`.wave.json`](.wave.json)) and what CI runs on every pull request.
 
 The owner keeps saying "use setwave". When an issue touches an interface, the setdesign gates run inside the same wave, with no extra command to remember. An issue with no interface work is not affected.
