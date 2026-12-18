@@ -2,7 +2,8 @@
   "base": "main",
   "gate": [
     "python3 -m unittest discover -s tests -v",
-    "python3 scripts/check_sources.py"
+    "python3 scripts/check_sources.py",
+    "python3 scripts/validate_skills.py"
   ],
   "protected": [],
   "serial": [
