@@ -17,6 +17,13 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = 1
 TRIGGER_LABEL = "interface"
 UI_EXTENSIONS = (".tsx", ".jsx", ".vue", ".svelte", ".css", ".scss", ".html")
+# What the three checks can read (slop_check.py SUFFIXES, dna_check.py and block_origin.py UI_SUFFIXES); the
+# gate refuses to call an `interface` issue green when it finds none of these (#24).
+READABLE_EXTENSIONS = (".jsx", ".tsx", ".css", ".html", ".vue", ".svelte")
+SKIP_DIRS = {".git", "node_modules", "tests", "docs", "rules", "design", "dist", "build"}
+STACKS = {".swift": "Swift (iOS/macOS)", ".kt": "Kotlin (Android)", ".java": "Java (Android)", ".dart": "Flutter (Dart)",
+          ".m": "Objective-C", ".cs": "C# (.NET)", ".rs": "Rust", ".go": "Go", ".py": "Python", ".rb": "Ruby",
+          ".ts": "TypeScript (no .tsx)", ".js": "JavaScript (no .jsx)"}
 CHECKS = (("dna", "dna_check.py"), ("blocks", "block_origin.py"), ("slop", "slop_check.py"))
 EVIDENCE_LIMIT = 4000
 
@@ -30,6 +37,20 @@ def result(status, **extra):
 
 def ui_files(names):
     return [n for n in names if n.lower().endswith(UI_EXTENSIONS)]
+
+
+def detect_stack(target):
+    """(readable web files, names of the other stacks found) under `target`, skipping dependency and build dirs."""
+    readable, others = 0, set()
+    for p in Path(target).rglob("*"):
+        if not p.is_file() or set(p.relative_to(target).parts[:-1]) & SKIP_DIRS:
+            continue
+        ext = p.suffix.lower()
+        if ext in READABLE_EXTENSIONS:
+            readable += 1
+        elif ext in STACKS:
+            others.add(STACKS[ext])
+    return readable, sorted(others)
 
 
 def run_check(name, script, plugin, target):
@@ -54,6 +75,14 @@ def evaluate(args):
     plugin = Path(args.plugin)
     if not (plugin / ".claude-plugin" / "plugin.json").is_file():
         out.update(status="plugin_missing", error=f"{plugin}: .claude-plugin/plugin.json not found; install setdesign")
+        return out
+    readable, others = detect_stack(args.target)
+    if not readable:
+        found = ", ".join(others) if others else "no source files it can read"
+        out.update(status="unsupported_stack", error=(
+            f"unsupported stack: found {found}; the gate v1 reads only web files ({', '.join(READABLE_EXTENSIONS)}), "
+            "so the design was NOT checked. Follow the manual mode (Shared/Regras/Design-Primeiro.md, section "
+            "'Fora da web') and record the review by hand"))
         return out
     out["checks"] = [run_check(n, s, plugin, Path(args.target)) for n, s in CHECKS]
     out["status"] = "pass" if all(c["exit"] == 0 for c in out["checks"]) else "fail"
