@@ -1,0 +1,126 @@
+"""Contract tests for scripts/design_gate.py (docs/GATE-CONTRACT.md)."""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GATE = ROOT / "scripts" / "design_gate.py"
+CONTRACT = ROOT / "docs" / "GATE-CONTRACT.md"
+SLOP_BAD = ROOT / "tests" / "fixtures" / "slop" / "bad"
+
+
+def run(*args):
+    p = subprocess.run([sys.executable, "-I", str(GATE), *map(str, args)], capture_output=True, text=True)
+    try:
+        out = json.loads(p.stdout)
+    except ValueError:
+        out = None
+    return p.returncode, out, p.stderr
+
+
+class TriggerTest(unittest.TestCase):
+    def test_issue_without_ui_does_not_run(self):
+        with tempfile.TemporaryDirectory() as t:
+            code, out, _ = run("--issue", 5, "--labels", "bug,story", "--target", t)
+        self.assertEqual(code, 0)
+        self.assertFalse(out["triggered"])
+        self.assertEqual(out["status"], "skipped")
+        self.assertEqual(out["checks"], [])
+
+    def test_label_interface_runs_the_gate(self):
+        with tempfile.TemporaryDirectory() as t:
+            code, out, _ = run("--issue", 5, "--labels", "story,interface", "--target", t)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["triggered"])
+        self.assertEqual(out["trigger"], "label")
+        self.assertEqual(out["status"], "pass")
+        self.assertTrue({c["name"] for c in out["checks"]} >= {"dna", "blocks", "slop"})
+
+    def test_diff_with_ui_but_no_label_only_warns(self):
+        with tempfile.TemporaryDirectory() as t:
+            diff = Path(t) / "files.txt"
+            diff.write_text("README.md\nsrc/App.tsx\n")
+            code, out, _ = run("--issue", 5, "--labels", "story", "--diff", diff, "--target", t)
+        self.assertEqual(code, 0)
+        self.assertFalse(out["triggered"])
+        self.assertEqual(out["ui_files"], ["src/App.tsx"])
+        self.assertTrue(any("interface" in w for w in out["warnings"]))
+
+    def test_diff_without_ui_has_no_warning(self):
+        with tempfile.TemporaryDirectory() as t:
+            diff = Path(t) / "files.txt"
+            diff.write_text("README.md\n")
+            _, out, _ = run("--issue", 5, "--labels", "", "--diff", diff, "--target", t)
+        self.assertEqual(out["warnings"], [])
+
+
+class ResultTest(unittest.TestCase):
+    def test_failing_check_gives_exit_1_and_evidence(self):
+        code, out, _ = run("--issue", 7, "--labels", "interface", "--target", SLOP_BAD)
+        self.assertEqual(code, 1)
+        self.assertEqual(out["status"], "fail")
+        slop = next(c for c in out["checks"] if c["name"] == "slop")
+        self.assertNotEqual(slop["exit"], 0)
+        self.assertIn("purple-gradient", slop["evidence"])
+
+    def test_plugin_missing_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as plugin, tempfile.TemporaryDirectory() as t:
+            code, out, _ = run("--issue", 5, "--labels", "interface", "--target", t, "--plugin", plugin)
+        self.assertEqual(code, 1)
+        self.assertEqual(out["status"], "plugin_missing")
+        self.assertIn("plugin.json", out["error"])
+
+    def test_missing_plugin_ignored_when_not_triggered(self):
+        with tempfile.TemporaryDirectory() as plugin, tempfile.TemporaryDirectory() as t:
+            code, out, _ = run("--issue", 5, "--labels", "bug", "--target", t, "--plugin", plugin)
+        self.assertEqual(code, 0)
+        self.assertEqual(out["status"], "skipped")
+
+    def test_bad_input_is_exit_1_json(self):
+        code, out, _ = run("--labels", "interface")
+        self.assertEqual(code, 1)
+        self.assertEqual(out["status"], "error")
+
+    def test_stdout_is_one_json_document(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = subprocess.run([sys.executable, "-I", str(GATE), "--issue", "1", "--labels", "x", "--target", t],
+                               capture_output=True, text=True)
+        self.assertEqual(len(p.stdout.strip().splitlines()), 1)
+        self.assertEqual(json.loads(p.stdout)["schema"], 1)
+
+
+class ContractDocTest(unittest.TestCase):
+    def setUp(self):
+        self.doc = CONTRACT.read_text(encoding="utf-8")
+
+    def test_doc_covers_every_section(self):
+        for h in ("## Input", "## Output", "## Exit codes", "## Trigger", "## Plugin missing", "## Worked example"):
+            self.assertIn(h, self.doc)
+
+    def test_doc_lists_the_same_ui_extensions_as_the_code(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        try:
+            import design_gate
+        finally:
+            sys.path.pop(0)
+        for ext in design_gate.UI_EXTENSIONS:
+            self.assertIn(f"`{ext}`", self.doc)
+
+    def test_doc_names_every_status(self):
+        for s in ("pass", "fail", "skipped", "plugin_missing", "error"):
+            self.assertRegex(self.doc, rf"`{s}`")
+
+    def test_doc_says_no_new_public_command(self):
+        self.assertIn("no new public command", self.doc.lower())
+
+    def test_excluded_sources_not_named(self):
+        excluded = {"inspora", "uizze", "aiforui", "rareui"}
+        self.assertFalse(excluded & set(re.findall(r"[a-z]+", self.doc.lower())))
+
+
+if __name__ == "__main__":
+    unittest.main()
