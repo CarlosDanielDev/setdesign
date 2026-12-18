@@ -20,7 +20,7 @@ So there are two places to attach design: the skills the agent is told to use, a
 
 ### A. setdesign as a Claude Code plugin; setwave gets one hook
 
-- setdesign ships the design skills and one gate command (for example `setdesign gate <phase>`), as a plugin.
+- setdesign ships the design skills and one internal gate entry point (placeholder name `setdesign gate <phase>`; no new public command, see #4), as a plugin.
 - setwave gains a single hook: when an issue is marked as having interface work, the handoff adds the setdesign skills and the gate runs `setdesign gate` as one more gate command. No design logic inside setwave.
 - Third-party material stays outside both repos: setdesign references sources by name, never mirrors their code (brief, "Out of scope").
 
@@ -52,10 +52,10 @@ Unchanged. No skills added, no gate added, no new command. This is the brief's s
 
 - setwave depends on setdesign only through a documented gate command and a skill list, so either can change alone.
 - If the plugin is absent, interface issues stop at the gate with a clear message (item 4), not at the code step.
-- Naming of the command and the license are open decisions (#4) and do not block this ADR.
+- #4 is decided by the owner: MIT license, no new public command. The gate therefore runs as an internal entry point called by setwave, not as a command the owner types. The `setdesign gate` name in this ADR is a placeholder for that entry point.
 
 ## Not decided here
 
-- License and command name: #4 (owner decision).
+- License and command name: decided in #4 (MIT, no new public command); the LICENSE file lands with the skeleton in #5.
 - Implementation in setwave: #12.
 - Which third-party sources are usable: #2.
