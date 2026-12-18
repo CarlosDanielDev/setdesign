@@ -1,0 +1,13 @@
+{
+  "name": "setdesign",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Browser tooling for the setdesign phase 4 gates (Playwright).",
+  "scripts": {
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
