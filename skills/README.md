@@ -1,1 +1,1 @@
-Design skills for each phase of setdesign; dna-visual (phase 1), blocks-fit (phase 2), slop-guard (phase 3) and browser-polish (phase 4) are in.
+Design skills for each phase of setdesign; dna-visual (phase 1), blocks-fit (phase 2), slop-guard (phase 3) and browser-polish (phase 4) are in, plus fix-until-clean, the bounded review loop that browser-polish uses to fix what it finds.
