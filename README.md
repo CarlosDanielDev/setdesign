@@ -36,6 +36,8 @@ Each phase is a skill (the instructions) plus a gate (a script that can fail). S
 | 3 Anti-slop | [`slop-guard`](skills/slop-guard/SKILL.md) | `scripts/slop_check.py` against [`rules/banlist.md`](rules/banlist.md): prints `file:line: id: message`; `scripts/check_banlist.py` checks the list itself |
 | 4 Browser | [`browser-polish`](skills/browser-polish/SKILL.md) | Playwright: `states-shot` (a screenshot of every state), `worst-case` (long text, huge numbers) and the polish loop (layout shift, mobile, motion, edges); `scripts/check_shots.py <PR>` checks the PR shows every state |
 
+Fixing what phase 4 finds follows [`fix-until-clean`](skills/fix-until-clean/SKILL.md): an independent reviewer lists the blockers, each blocker gets a failing check before its fix, and the review repeats for at most 3 rounds. `scripts/fix_loop.py` keeps the rounds in `design/fix-loop.json` and refuses a 4th round, a fix with no failing check, and a review by the author. After round 3 with blockers left, `fix_loop.py status` exits 1 and lists them as unresolved. The ledger is not read by `design_gate.py`, so the setwave contract is unchanged.
+
 Third-party sources are audited in [`docs/SOURCES.md`](docs/SOURCES.md): each is `use`, `reference-only` or `exclude`, with its license and proof. Only `use` sources feed the phases, and third-party code is referenced by name and version, never copied here. The setwave decision is in [`docs/adr/0001-encaixe-setwave.md`](docs/adr/0001-encaixe-setwave.md).
 
 ## How it fits setwave

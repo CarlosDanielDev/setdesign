@@ -48,6 +48,18 @@ do not skip it.
 The bundled fixtures under `tests/fixtures/browser/` have a `good` and a `bad` page. Each step must pass
 the good page and fail the bad one, so a gate that can no longer fail is itself a failing test.
 
+## Fixing what the browser shows
+
+The loop above has no bound of its own. Fix its defects, and the defects a reviewer finds in the
+screenshots, with [`fix-until-clean`](../fix-until-clean/SKILL.md):
+
+1. An independent reviewer, not the agent that built the screen, looks at the diff and the screenshots
+   of every state and lists the blockers.
+2. Each blocker becomes a failing check first (a Playwright assertion, a gate, or a new test), then the fix.
+3. Re-review after the fixes. At most 3 rounds, tracked with `python3 scripts/fix_loop.py`.
+4. If round 3 still finds blockers, report them as unresolved and say the work is **not done**. Never
+   call the screen finished while `fix_loop.py status` exits 1.
+
 ## Out of scope
 
 Deploy.
